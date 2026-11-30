@@ -1,30 +1,30 @@
 {
   "schema_version": 1,
-  "release": "prod_1.1.34",
+  "release": "prod_1.1.35",
   "services": {
     "router": {
-      "image": "ghcr.io/certlocker-io/trust/certlocker-router@sha256:f48136e608f344d1a09520d0005c7a466c99ea64c47491240ca908c70631d5e7",
-      "version": "prod_1.1.34"
+      "image": "ghcr.io/certlocker-io/trust/certlocker-router@sha256:f8c9c42ad5afbff13628e41960cfa4957577fc165c757488a6e2187286b9c5de",
+      "version": "prod_1.1.35"
     },
     "dataservice": {
-      "image": "ghcr.io/certlocker-io/trust/certlocker-dataservice@sha256:68ae33025bf6f2134823ab92dc737d2d92cd0119e1c5162bc4fcfc922e71eaf1",
-      "version": "prod_1.1.34"
+      "image": "ghcr.io/certlocker-io/trust/certlocker-dataservice@sha256:286bad76a5b395710714ab3d7275916b3702c06cff33db11f84954311395a7c9",
+      "version": "prod_1.1.35"
     },
     "gateway": {
-      "image": "ghcr.io/certlocker-io/trust/certlocker-gateway@sha256:f2a11bc35bec8ab851f4b00472677c08191ebc3894be890a2aaca019d637fd3d",
-      "version": "prod_1.1.34"
+      "image": "ghcr.io/certlocker-io/trust/certlocker-gateway@sha256:8864332d7d65e2ba916d9d8752d25396aa04c0d258f788bda0a2414f039192c1",
+      "version": "prod_1.1.35"
     },
     "bastion-server": {
-      "image": "ghcr.io/certlocker-io/trust/certlocker-bastion-server@sha256:c99d15abc043dbb7aad94f1476af963dc797ef57d07a8024eddd5dd4d2616088",
-      "version": "prod_1.1.34"
+      "image": "ghcr.io/certlocker-io/trust/certlocker-bastion-server@sha256:cbe77a468d055a7241a16e61caa866f0e2ce9c2b87ad109bd5bef5955ce38cd7",
+      "version": "prod_1.1.35"
     },
     "edge": {
-      "image": "ghcr.io/certlocker-io/trust/certlocker-edge@sha256:b4589e72df23e0e9a572ed8263351d875daf154239280353fbdba4c851b6e24a",
-      "version": "prod_1.1.34"
+      "image": "ghcr.io/certlocker-io/trust/certlocker-edge@sha256:39fc4043fdf203e890a4f8bd4d61a4170353524866d6d233b5d34771e9a36859",
+      "version": "prod_1.1.35"
     },
     "backoffice-api": {
-      "image": "ghcr.io/certlocker-io/trust/certlocker-backoffice@sha256:aa0be4f132b02437b506f9958df660534f725c7e519470cf81103f20c7db2595",
-      "version": "prod_1.1.34"
+      "image": "ghcr.io/certlocker-io/trust/certlocker-backoffice@sha256:ce241cd9fdc96ce00c66d3a52725dc4c6ec3d23929508e9f01354d2e55b28297",
+      "version": "prod_1.1.35"
     },
     "ui": {
       "image": "ghcr.io/certlocker-io/ui-edge/cl-fe@sha256:c71e7f22406d2826814c7ac3eed3835d6116e2d7efdc595efa14382307c3ae00",
