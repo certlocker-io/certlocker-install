@@ -2,6 +2,12 @@
 
 Deploy CertLocker on two Ubuntu servers. Choose **GENERIC** in Trust if you already have both servers, including cloud instances reachable over the internet. Choose **GCP** if you want the installer to create two Google Cloud VMs in your project.
 
+## Self hosted delivery format
+
+CertLocker is delivered as **versioned container images with an automated installer** for deployment in the customer's own infrastructure. The installer is supplied through this Git repository and run using `./uncloudctl`. It prepares the two Ubuntu hosts and deploys the application and supporting services as Docker containers. The [release manifest](releases/current.json) identifies the exact CertLocker application image digests included in each release.
+
+CertLocker application images are pulled from GitHub Container Registry (`ghcr.io`). Trust's **Install setup** supplies the deployment configuration and release-image access credentials, so the customer does not need a personal GitHub account or registry token. Installation requires outbound access to the registry and the other services listed in the [prerequisites](docs/PREREQUISITES.md).
+
 ## Start in Trust
 
 1. Sign in as a super user. Select your display name in the header, then **User Details → Install setup**. [Open Trust](https://trust.certlocker.io)
