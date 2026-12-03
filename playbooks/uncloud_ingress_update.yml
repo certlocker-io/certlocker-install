@@ -1,0 +1,45 @@
+---
+- name: Update the running HTTPS origins one at a time
+  hosts: uncloud
+  serial: 1
+  any_errors_fatal: true
+  become: true
+  gather_facts: false
+  vars:
+    ingress_root: "/opt/certlocker/{{ uncloud_company }}/uncloud-ingress"
+  tasks:
+    - name: Validate the frontend request budget and ingress revision
+      ansible.builtin.assert:
+        that:
+          - (uncloud_http_rate_limit | default(400) | string) is match('^[1-9][0-9]{0,5}$')
+          - uncloud_ingress_revision is match('^[0-9a-f]{64}$')
+
+    - name: Stage HAProxy configuration beside the active file
+      ansible.builtin.template:
+        src: ../uncloud/ingress/haproxy.cfg.j2
+        dest: "{{ ingress_root }}/haproxy.candidate"
+        mode: '0600'
+
+    - name: Check the candidate with the running proxy image and certificate
+      ansible.builtin.command: docker exec certlocker-haproxy haproxy -c -f /usr/local/etc/haproxy/haproxy.candidate
+      changed_when: false
+
+    - name: Install the validated configuration
+      ansible.builtin.copy:
+        remote_src: true
+        src: "{{ ingress_root }}/haproxy.candidate"
+        dest: "{{ ingress_root }}/haproxy.cfg"
+        mode: '0600'
+
+    - name: Gracefully reload this origin
+      ansible.builtin.command:
+        argv: [docker, exec, certlocker-haproxy, sh, -c, 'kill -USR2 1']
+
+    - name: Wait for the new configuration and healthy backends before touching the peer
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8404/health/ready
+        use_proxy: false
+      register: readiness
+      until: readiness.status == 200 and readiness.x_ingress_revision | default('') == uncloud_ingress_revision
+      retries: 30
+      delay: 2

@@ -52,4 +52,4 @@ Keep the installer checkout and its controller state for maintenance. Use the fr
 | Preview an application update on either platform | Pull the latest installer, then run `./uncloudctl update COMPANY --plan` |
 | Apply the application update | `./uncloudctl update COMPANY` |
 
-Installer release **1.0.4** ships CertLocker **1.1.36** with Jeremy **1.0.20** and UI **1.1.36**. The [release manifest](releases/current.json) identifies the exact application image digests shipped with this checkout. The installer verifies its checksum and preserves the selected build for retries. For removal, follow the procedure for your platform. [Update and removal instructions](docs/INSTALLATION.md)
+Installer release **1.0.5** ships CertLocker **1.1.36** with Jeremy **1.0.20** and UI **1.1.36**. The [release manifest](releases/current.json) identifies the exact application image digests shipped with this checkout. The installer verifies its checksum and preserves the selected build for retries. For removal, follow the procedure for your platform. [Update and removal instructions](docs/INSTALLATION.md)

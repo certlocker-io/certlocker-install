@@ -80,9 +80,27 @@
         chdir: "{{ ingress_root }}"
       when: not (uncloud_ingress_bootstrap_only | default(false) | bool) or ingress_running.stdout | trim != ''
 
+    - name: Read the configuration revision served by this origin
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8404/health/ready
+        use_proxy: false
+      register: active_ingress
+      failed_when: false
+      when: ingress_running.stdout | trim != ''
+
     - name: Gracefully reload changed HAProxy configuration on an existing origin
       ansible.builtin.command:
         argv: [docker, exec, certlocker-haproxy, sh, -c, 'kill -USR2 1']
       when:
         - ingress_running.stdout | trim != ''
-        - ingress_configuration.changed
+        - ingress_configuration.changed or active_ingress.x_ingress_revision | default('') != uncloud_ingress_revision | default('installed')
+
+    - name: Require this origin to serve the selected revision before advancing
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8404/health/ready
+        use_proxy: false
+      register: ingress_ready
+      until: ingress_ready.status == 200 and ingress_ready.x_ingress_revision | default('') == uncloud_ingress_revision | default('installed')
+      retries: 30
+      delay: 2
+      when: not (uncloud_ingress_bootstrap_only | default(false) | bool) or ingress_running.stdout | trim != ''

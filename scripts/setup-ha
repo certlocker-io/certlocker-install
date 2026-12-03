@@ -32,7 +32,7 @@ from certlocker_gateway import GatewayRoutes
 from uncloud_support import (Trust, MISSING, company_slug, inventory_directory, trust_name, initialize_environment, initialize_database_identity,
                              release_manifest, write_trust_references, read_master_key, resolve_environment, run_ansible,
                              require_deployment,
-                             prepare_ingress, bundled_release_manifest)
+                             prepare_ingress, bundled_release_manifest, ingress_template_revision)
 from uncloud_progress import Progress, PLAY_LABELS
 
 
@@ -1046,6 +1046,7 @@ def run_setup(argv, key_access):
         runtime_values['vault_certlocker_certificate_deploy_public_key'] = certificate_identity(company, trust)['ssh_public_key']
         play('uncloud_certificate_automation.yml')
         runtime_values['uncloud_ingress_bootstrap_only'] = bool(automatic_certificate)
+        runtime_values['uncloud_ingress_revision'] = ingress_template_revision()
         play('uncloud_ingress.yml')
         play('uncloud_runtime_secrets.yml')
         if automatic_certificate:
@@ -1071,6 +1072,8 @@ def run_setup(argv, key_access):
     else:
         runtime_values.update(prepare_ingress(company, trust, allow_create=False, certificate=False))
     play('uncloud_ha_verify.yml')
+    if not args.verify_only and not args.continue_from_timings:
+        private_write(company_dir / 'ingress.sha256', runtime_values['uncloud_ingress_revision'] + '\n')
     if config.get('cloudflare_load_balancing'):
         if not consume_continued_stage('cloudflare-health-routing'):
             started = time.monotonic()

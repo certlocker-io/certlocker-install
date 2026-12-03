@@ -59,6 +59,7 @@
   "playbooks/uncloud_host_verify.yml",
   "playbooks/uncloud_image_pull.yml",
   "playbooks/uncloud_ingress.yml",
+  "playbooks/uncloud_ingress_update.yml",
   "playbooks/uncloud_monitoring.yml",
   "playbooks/uncloud_network_verify.yml",
   "playbooks/uncloud_registry_auth.yml",

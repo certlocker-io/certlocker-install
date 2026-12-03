@@ -68,6 +68,16 @@
       changed_when: false
       failed_when: uncloud_origin_probe.rc != 0 or uncloud_origin_probe.stdout | trim != 'ready'
 
+    - name: Verify the installed HAProxy configuration is serving
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8404/health/ready
+        use_proxy: false
+      register: ingress_readiness
+      until: ingress_readiness.status == 200 and ingress_readiness.x_ingress_revision | default('') == uncloud_ingress_revision
+      retries: 30
+      delay: 2
+      when: uncloud_ingress_revision is defined
+
     - name: Verify installed monitoring readiness
       ansible.builtin.uri:
         url: "http://{{ hostvars[monitoring_central].uncloud_mesh_ip if item.port in [9090, 3001] else '127.0.0.1' }}:{{ item.port }}{{ item.path }}"

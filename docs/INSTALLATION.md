@@ -100,7 +100,7 @@ git pull --ff-only
 ./uncloudctl update north-site --plan
 ```
 
-When ready, run `./uncloudctl update north-site`. Both nodes and HAProxy must be healthy. The updater drains and updates one node at a time. A deployment with a single active API owner can briefly interrupt requests during handover. If the update stops, resolve the reported health or drain issue and rerun it from the same checkout.
+When ready, run `./uncloudctl update north-site`. Both nodes and HAProxy must be healthy. When the HAProxy policy changes, the updater validates and gracefully reloads one origin at a time, checking its active revision and backend readiness before continuing. This also applies when all application image digests are already current. Application changes drain and update one node at a time. A deployment with a single active API owner can briefly interrupt requests during handover. If the update stops, resolve the reported health or drain issue and rerun it from the same checkout.
 
 ## Remove an installation
 

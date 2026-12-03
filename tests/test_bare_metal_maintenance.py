@@ -66,6 +66,16 @@ class MaintenanceTests(unittest.TestCase):
                 self.assertEqual(calls[-1], 'uncloud_ha_verify')
                 self.assertEqual(json.loads((directory/'release.json').read_text()), manifest)
                 self.assertFalse((directory/'release.candidate.json').exists())
+                self.assertEqual(calls.count('uncloud_ingress_update'), 1)
+                (directory / 'ingress.sha256').unlink()
+                calls.clear()
+                old = manifest
+                module.main()
+                self.assertIn('uncloud_ingress_update', calls)
+                self.assertNotIn('uncloud_apps_release', calls)
+                calls.clear()
+                module.main()
+                self.assertEqual(calls, [])
 
     def test_bare_metal_chat_requires_final_gate_and_skips_confirmed_delivery(self):
         with tempfile.TemporaryDirectory() as tmp:

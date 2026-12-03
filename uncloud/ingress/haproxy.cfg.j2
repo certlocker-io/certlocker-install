@@ -1,12 +1,14 @@
 global
     log stdout format raw local0
     stats socket /run/haproxy/admin.sock mode 600 level admin
+    tune.maxrewrite 4096
     maxconn 2048
 
 defaults
     mode http
     log global
-    option httplog
+    # Log the path only. Terminal URLs carry session credentials in the query.
+    log-format "%ci:%cp [%tr] %ft %b/%s %TR/%Tw/%Tc/%Tr/%Ta %ST %B %HM %HP %HV"
     timeout connect 3s
     timeout client 60s
     timeout server 60s
@@ -33,6 +35,7 @@ frontend https
     http-request del-header CF-Connecting-IP unless from_cloudflare
     http-request set-header X-Real-IP %[var(txn.client_ip)]
     http-request set-header X-Forwarded-For %[var(txn.client_ip)]
+    http-request set-header X-CertLocker-Origin-IP %[src]
     http-response set-header X-CertLocker-Origin {{ inventory_hostname }}
     acl known_host hdr(host),field(1,:) -i {{ uncloud_ingress_settings.hostname }} {{ uncloud_ingress_settings.backoffice_hostname }} {{ uncloud_ingress_settings.grafana_hostname }}
     acl backoffice_host hdr(host),field(1,:) -i {{ uncloud_ingress_settings.backoffice_hostname }}
@@ -40,6 +43,14 @@ frontend https
     acl monitoring_vpn src {{ uncloud_vpn_cidrs | join(' ') }}
     acl prometheus_path path_beg /prometheus/
     acl ready_path path -i /health/ready
+    http-request set-var(txn.app_host) bool(true) if known_host !grafana_host
+    http-after-response del-header X-Body-Type
+    http-after-response set-header Strict-Transport-Security "max-age=31536000"
+    http-after-response set-header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self' https://login.microsoftonline.com; font-src 'self' data:; script-src 'self' https://www.googletagmanager.com https://www.redditstatic.com https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob: https://api.qrserver.com https://www.googletagmanager.com https://www.google-analytics.com https://*.googleusercontent.com https://alb.reddit.com; connect-src 'self' https://*.certlocker.io https://*.google-analytics.com https://accounts.google.com https://login.microsoftonline.com https://api.qrserver.com https://alb.reddit.com; frame-src 'self' https://accounts.google.com https://login.microsoftonline.com https://www.youtube.com https://player.vimeo.com; worker-src 'self' blob:" if { var(txn.app_host) -m bool }
+    http-after-response set-header Referrer-Policy "strict-origin-when-cross-origin" if { var(txn.app_host) -m bool }
+    http-after-response set-header Permissions-Policy "accelerometer=(), camera=(), geolocation=(), microphone=(), payment=(), usb=()" if { var(txn.app_host) -m bool }
+    http-after-response set-header X-Frame-Options "SAMEORIGIN" if { var(txn.app_host) -m bool }
+    http-after-response set-header X-Content-Type-Options "nosniff" if { var(txn.app_host) -m bool }
     http-request deny deny_status 404 unless known_host
     http-request deny deny_status 403 if grafana_host !monitoring_vpn
     http-request return status 200 content-type text/plain string ready if ready_path { nbsrv(be_ui) gt 0 } { nbsrv(be_bo) gt 0 } { nbsrv(be_gateway) gt 0 }
@@ -48,15 +59,23 @@ frontend https
     stick-table type string len 64 size 200k expire 10m store http_req_rate(10s)
     http-request track-sc0 var(txn.client_ip)
     acl too_fast sc_http_req_rate(0) gt {{ uncloud_http_rate_limit | default(400) }}
-    http-request deny deny_status 429 if too_fast
+    acl auth_path path_reg -i ^/(edge/|backoffice/)?rest/security/v1/(sign-in|verify-login|verify-email|resend-verification|password-reset-request|password-reset|register|sso-login)/?$
+    http-request set-var-fmt(txn.auth_key) "%[var(txn.client_ip)]/%[path,lower,rtrim(/),field(-1,/)]" if auth_path
+    http-request track-sc1 var(txn.auth_key) table auth_rate_limit if auth_path
+    http-request return status 429 content-type text/plain string "Too many requests" hdr Retry-After 60 if auth_path { sc_http_req_rate(1) gt 10 }
+    http-request return status 429 content-type text/plain string "Too many requests" hdr Retry-After 10 if too_fast
     use_backend be_bo if backoffice_host
     use_backend be_prometheus if grafana_host prometheus_path
     use_backend be_grafana if grafana_host
     use_backend be_gateway if { path_beg /gateway/ }
     default_backend be_ui
 
+backend auth_rate_limit
+    stick-table type string len 96 size 200k expire 2m store http_req_rate(1m)
+
 frontend local_readiness
     bind 127.0.0.1:8404
+    http-after-response set-header X-Ingress-Revision "{{ uncloud_ingress_revision | default('installed') }}"
     http-request return status 200 content-type text/plain string ready if { nbsrv(be_ui) gt 0 } { nbsrv(be_bo) gt 0 } { nbsrv(be_gateway) gt 0 }
     http-request return status 503 content-type text/plain string unavailable
 

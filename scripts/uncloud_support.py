@@ -980,6 +980,10 @@ def validate_release_manifest(manifest, registry_prefix=None):
     return manifest
 
 
+def ingress_template_revision():
+    return hashlib.sha256((ROOT / 'uncloud/ingress/haproxy.cfg.j2').read_bytes()).hexdigest()
+
+
 def bundled_release_manifest(path, release='latest', registry_prefix=None):
     path = Path(path)
     raw = path.read_bytes()
