@@ -19,11 +19,10 @@ from uncloud_support import (
 class GhcrDeliveryTests(unittest.TestCase):
     def test_bundled_production_release_is_ready_for_ghcr(self):
         manifest, _ = bundled_release_manifest(ROOT / 'releases/current.json')
-        self.assertEqual(manifest['release'], 'prod_1.1.35')
+        self.assertEqual(manifest['release'], 'prod_1.1.36')
         self.assertEqual(len(manifest['services']), 8)
         for service, item in manifest['services'].items():
-            expected = 'prod_1.1.34' if service in ('ui', 'backoffice-ui') else 'prod_1.1.35'
-            self.assertEqual(item['version'], expected, service)
+            self.assertEqual(item['version'], 'prod_1.1.36', service)
         self.assertTrue(all(item['image'].startswith('ghcr.io/certlocker-io/')
                             for item in manifest['services'].values()))
 
