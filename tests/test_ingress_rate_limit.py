@@ -48,7 +48,7 @@ class Backend(BaseHTTPRequestHandler):
 
 @unittest.skipUnless(shutil.which('docker') and shutil.which('openssl'), 'Docker/OpenSSL required')
 class IngressRateTests(unittest.TestCase):
-    def exercise(self, limit, *, private_ingress=False):
+    def exercise(self, limit, *, private_ingress=False, backoffice_policy=False):
         image = re.search(r'image: (\S+)', (ROOT / 'uncloud/ingress/compose.yaml.j2').read_text())[1]
         backend = ThreadingHTTPServer(('127.0.0.1', 0), Backend)
         threading.Thread(target=backend.serve_forever, daemon=True).start()
@@ -63,7 +63,7 @@ class IngressRateTests(unittest.TestCase):
                 (directory / 'ingress.pem').write_bytes((directory / 'key').read_bytes() + (directory / 'cert').read_bytes())
                 values = dict(inventory_hostname='fixture', groups={'uncloud': ['fixture']},
                               hostvars={'fixture': {'uncloud_mesh_ip': '127.0.0.1'}},
-                              uncloud_vpn_cidrs=['127.0.0.1/32'], uncloud_api_single_owner=False,
+                              uncloud_vpn_cidrs=['127.0.0.1/32', '198.51.100.10/32'], uncloud_api_single_owner=False,
                               uncloud_ingress_settings={'hostname': 'localhost',
                                 'backoffice_hostname': 'backoffice.test', 'grafana_hostname': 'grafana.test'})
                 if private_ingress:
@@ -75,6 +75,9 @@ class IngressRateTests(unittest.TestCase):
                 config = env.from_string((ROOT / 'uncloud/ingress/haproxy.cfg.j2').read_text()).render(**values)
                 tls_port = port()
                 config = config.replace('bind :443', f'bind 127.0.0.1:{tls_port}')
+                # Synthetic source addresses exercise the unchanged production ACLs.
+                if backoffice_policy:
+                    config = config.replace(f'bind 127.0.0.1:{tls_port} ssl', f'bind 127.0.0.1:{tls_port} accept-proxy ssl')
                 config = config.replace('bind :80', f'bind 127.0.0.1:{port()}')
                 readiness_port = port()
                 config = config.replace('bind 127.0.0.1:8404', f'bind 127.0.0.1:{readiness_port}')
@@ -91,14 +94,23 @@ class IngressRateTests(unittest.TestCase):
 
                 def request(host, path='/', spoof='198.51.100.1', source=None, method='GET'):
                     conn = http.client.HTTPSConnection('localhost', tls_port, context=context, timeout=3,
-                                                       source_address=(source, 0) if source else None)
+                                                       source_address=(source, 0) if source and not backoffice_policy else None)
                     try:
-                        conn.request(method, path, headers={'Host': host, 'CF-Connecting-IP': spoof})
+                        if backoffice_policy:
+                            address = source or '127.0.0.1'
+                            family, destination = ('TCP6', '::1') if ':' in address else ('TCP4', '127.0.0.1')
+                            sock = socket.create_connection(('127.0.0.1', tls_port), timeout=3)
+                            sock.sendall(f'PROXY {family} {address} {destination} 12345 {tls_port}\r\n'.encode())
+                            conn.sock = context.wrap_socket(sock, server_hostname='localhost')
+                        headers = {'Host': host, 'X-Forwarded-For': spoof or '', 'X-Real-IP': spoof or ''}
+                        if spoof is not None:
+                            headers['CF-Connecting-IP'] = spoof
+                        conn.request(method, path, headers=headers)
                         response = conn.getresponse()
                         response.read()
                         self.assertEqual(response.getheader('Strict-Transport-Security'), 'max-age=31536000')
                         self.assertIsNone(response.getheader('X-Body-Type'))
-                        if host in ('localhost', 'backoffice.test'):
+                        if host.lower().split(':')[0] in ('localhost', 'backoffice.test'):
                             csp = response.getheader('Content-Security-Policy') or ''
                             script = next((v for v in csp.split(';') if v.strip().startswith('script-src ')), '')
                             self.assertIn("'self'", script)
@@ -121,6 +133,27 @@ class IngressRateTests(unittest.TestCase):
                     time.sleep(0.1)
                 else:
                     self.fail('Synthetic ingress did not become ready')
+                if backoffice_policy:
+                    vpns = ('195.184.243.253', '185.88.1.113', '88.81.117.228', '198.51.100.10')
+                    for address in (*vpns, '127.0.0.1', '10.77.0.2', '172.18.0.2', '192.168.1.2', '::1', 'fd00::2'):
+                        self.assertEqual(request('backoffice.test', source=address), 200)
+                    for address in vpns:
+                        for edge in ('173.245.48.1', '2400:cb00::1'):
+                            self.assertEqual(request('BACKOFFICE.TEST:443', source=edge, spoof=address), 200)
+                    for path in ('/', '/login', '/assets/app.js', '/health/ready',
+                                 '/rest/security/v1/register', '/rest/security/v1/verify-email',
+                                 '/rest/security/v1/session-renew', '/rest/user/v1/paged', '/gateway/rest/health'):
+                        for method in ('GET', 'POST', 'OPTIONS'):
+                            self.assertEqual(request('backoffice.test', path, source='203.0.113.44', method=method), 403)
+                            self.assertEqual(request('BACKOFFICE.TEST:443', path, source='173.245.48.1',
+                                                     spoof='203.0.113.44', method=method), 403)
+                    for address in ('203.0.113.44', '2001:db8::44'):
+                        for claimed in (*vpns, '10.77.0.1', '127.0.0.1'):
+                            self.assertEqual(request('backoffice.test', source=address, spoof=claimed), 403)
+                        self.assertEqual(request('localhost', source=address), 200)
+                    for claimed in (None, '', 'not-an-ip', '10.77.0.1', 'fd00::2'):
+                        self.assertEqual(request('backoffice.test', source='173.245.48.1', spoof=claimed), 403)
+                    return
                 if private_ingress:
                     self.assertEqual(request('localhost', '/health/ready', source='127.0.0.3'), 200)
                     with self.assertRaises(OSError):
@@ -173,6 +206,9 @@ class IngressRateTests(unittest.TestCase):
 
     def test_private_ingress_accepts_only_configured_sources(self):
         self.exercise(4, private_ingress=True)
+
+    def test_backoffice_allows_only_vpns_and_direct_internal_connections(self):
+        self.exercise(None, backoffice_policy=True)
 
     def test_default_allows_browser_burst(self):
         self.exercise(None)

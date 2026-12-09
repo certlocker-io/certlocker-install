@@ -94,15 +94,16 @@ class GuidedInstallTests(unittest.TestCase):
         trust.populate_empty.assert_not_called()
         save.assert_not_called()
 
-    def test_both_updater_addresses_are_automatic_and_hidden_from_customer_prompt(self):
-        expected = ['185.88.0.182/32', '198.51.100.21/32', '88.81.117.228/32']
+    def test_updater_addresses_are_automatic_and_hidden_from_customer_prompt(self):
+        expected = ['185.88.1.113/32', '195.184.243.253/32', '198.51.100.21/32', '88.81.117.228/32']
         self.assertEqual(with_updater(['198.51.100.21/32']), expected)
         self.assertEqual(with_updater(expected), expected)
         self.assertEqual(monitoring_access([], supplied='198.51.100.21'), expected)
         with patch('builtins.input', return_value='') as prompt:
             self.assertEqual(monitoring_access(expected, interactive=True), expected)
         self.assertNotIn('88.81.117.228', prompt.call_args.args[0])
-        self.assertNotIn('185.88.0.182', prompt.call_args.args[0])
+        self.assertNotIn('185.88.1.113', prompt.call_args.args[0])
+        self.assertNotIn('195.184.243.253', prompt.call_args.args[0])
 
     def test_controller_forwards_trust_token_by_environment_name_only(self):
         with tempfile.TemporaryDirectory() as temp, patch('controller_runtime.Path.home', return_value=Path(temp)):

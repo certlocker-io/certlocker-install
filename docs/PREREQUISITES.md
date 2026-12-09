@@ -49,7 +49,7 @@ Sign in as a **super user**. Select your display name in the header to open **Us
 
    </details>
 
-3. **Enter the site settings.** Select development or production. For GENERIC, the installer discovers and checks peer addresses over SSH. GCP supplies the private addresses. List the VPN egress IPv4 addresses allowed to access monitoring and the source networks used by your clients or load balancer. The controller also discovers its own SSH source on each server. Enter the ACME contact, company account domain, administrator email, display name and initial password. Leaving the password blank enables the installer's hidden prompt. Trust stores a supplied password in a separate group secret.
+3. **Enter the site settings.** Select development or production. For GENERIC, the installer discovers and checks peer addresses over SSH. GCP supplies the private addresses. List the VPN egress IPv4 addresses allowed to access backoffice and monitoring, and the source networks used by your clients or load balancer. The controller also discovers its own SSH source on each server. Enter the ACME contact, company account domain, administrator email, display name and initial password. Leaving the password blank enables the installer's hidden prompt. Trust stores a supplied password in a separate group secret.
 
    <img src="images/install-site.png" width="480" alt="Mock site settings showing VPN networks, application ingress, ACME contact and initial administrator fields">
 

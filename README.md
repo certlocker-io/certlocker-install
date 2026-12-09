@@ -49,7 +49,9 @@ Use a billed Google Cloud project with Compute Engine enabled and one free VPC n
 
 ## After installation
 
-Keep the installer checkout and its controller state for maintenance. Use the front-office, backoffice and Grafana URLs from your site configuration. Grafana access is restricted to the allowed monitoring sources.
+Keep the installer checkout and its controller state for maintenance. Use the front-office, backoffice and Grafana URLs from your site configuration. Backoffice UI and API access is restricted to the configured VPN addresses, the CertLocker addresses `195.184.243.253`, `185.88.1.113`, `88.81.117.228`, and direct internal connections. Cloudflare traffic uses the verified visitor IP; other public requests receive 403. Grafana access is restricted to the allowed monitoring sources.
+
+New installations include this policy. For existing installations, pull the latest installer and run `./uncloudctl update COMPANY` to apply the HAProxy configuration on both nodes, even when application images have not changed. Existing customer VPN entries are retained.
 
 | Task | Command |
 | --- | --- |

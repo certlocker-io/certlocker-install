@@ -64,14 +64,14 @@ Have a billed Google Cloud project with Compute Engine enabled, permission to cr
 
 1. Enter the Account ID and Token ID from Trust. Use your install name when asked for a company or environment name.
 2. Sign in to Google in the browser and select the project that should own and pay for the VMs. Choose two different zones. The default VM size is `e2-standard-2` (2 vCPUs, 8 GiB RAM), with a 100 GiB boot disk per VM.
-3. Confirm any site settings still needed. For a production site choose **Production**. Supply the public egress IPs from which you need monitoring access. The installer also allows the CertLocker update and monitoring sources `88.81.117.228/32` and `185.88.0.182/32`.
+3. Confirm any site settings still needed. For a production site choose **Production**. Supply the public egress IPs from which you need backoffice and monitoring access. The installer also allows the CertLocker sources `195.184.243.253/32`, `185.88.1.113/32`, and `88.81.117.228/32`.
 4. Leave the installer running through verification. It creates the infrastructure, installs the application on both VMs, obtains the TLS certificate and configures Cloudflare routing. It saves your Google settings in `uncloud/environments/north-site.json` for the next run.
 
 ## Sign in and check your site
 
 Wait for the installer to report that setup passed. Open the **front-office URL you entered in Trust**, sign in with the initial administrator email and password, then enter the verification code sent to that mailbox. If you left the password blank in Trust, use the password you set at the installer's hidden prompt.
 
-Open your **backoffice URL** to check administrative access. Open your **Grafana URL** from an allowed monitoring address. If the installer passed but the public site is unreachable, check where the hostname resolves and whether TCP 443 reaches the load balancer and both origins.
+Open your **backoffice URL** from an allowed VPN address or a direct internal connection to check administrative access. The restriction covers login, registration and all backoffice API paths; other public clients receive 403. Cloudflare connections use the verified visitor IP. Open your **Grafana URL** from an allowed monitoring address. If the installer passed but the public site is unreachable, check where the hostname resolves and whether TCP 443 reaches the load balancer and both origins.
 
 ## If setup stops
 

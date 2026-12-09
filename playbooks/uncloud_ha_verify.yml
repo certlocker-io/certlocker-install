@@ -104,7 +104,7 @@
       delegate_to: localhost
       become: false
 
-    - name: Verify both UI names through each public HTTPS origin
+    - name: Verify the customer UI through each public HTTPS origin
       ansible.builtin.command:
         argv:
           - curl
@@ -118,10 +118,34 @@
           - --resolve
           - "{{ item }}:443:{{ ansible_host }}"
           - "https://{{ item }}/health/ready"
-      loop: "{{ uncloud_ui_hostnames }}"
+      loop: "{{ [uncloud_ingress_settings.hostname] }}"
       register: uncloud_public_https
       changed_when: false
       failed_when: uncloud_public_https.rc != 0 or uncloud_public_https.stdout | trim != 'ready'
+      delegate_to: localhost
+      become: false
+
+    # Loopback above verifies backoffice readiness even when this controller is outside its VPN.
+    - name: Verify backoffice is reachable or access-restricted from the controller
+      ansible.builtin.command:
+        argv:
+          - curl
+          - --silent
+          - --show-error
+          - --noproxy
+          - '*'
+          - --max-time
+          - '15'
+          - --output
+          - /dev/null
+          - --write-out
+          - '%{http_code}'
+          - --resolve
+          - "{{ uncloud_ingress_settings.backoffice_hostname }}:443:{{ ansible_host }}"
+          - "https://{{ uncloud_ingress_settings.backoffice_hostname }}/health/ready"
+      register: uncloud_public_backoffice
+      changed_when: false
+      failed_when: uncloud_public_backoffice.rc != 0 or uncloud_public_backoffice.stdout | trim not in ['200', '403']
       delegate_to: localhost
       become: false
 

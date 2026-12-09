@@ -1,8 +1,8 @@
-"""Built-in CertLocker updater access and optional customer monitoring access."""
+"""Built-in CertLocker updater access and customer backoffice/monitoring access."""
 import ipaddress
 
 CERTLOCKER_UPDATER_CIDR = '88.81.117.228/32'
-CERTLOCKER_UPDATER_CIDRS = (CERTLOCKER_UPDATER_CIDR, '185.88.0.182/32')
+CERTLOCKER_UPDATER_CIDRS = (CERTLOCKER_UPDATER_CIDR, '195.184.243.253/32', '185.88.1.113/32')
 CERTLOCKER_UPDATER_LABEL = 'certlocker updater'
 
 
