@@ -308,8 +308,8 @@ def run_setup(argv, key_access):
     parser.add_argument('--admin-email', help='Email address for the company superuser')
     parser.add_argument('--account-domain', help='Email domain used to create or select the company account')
     parser.add_argument('--admin-display-name', help='Display name for the company superuser')
-    parser.add_argument('--vpn-ips', help='Comma-separated VPN egress IPv4 addresses allowed to access monitoring')
-    parser.add_argument('--vpn-ip', action='append', help='VPN egress IPv4 address allowed to access monitoring (repeatable)')
+    parser.add_argument('--vpn-ips', help='Comma-separated VPN egress IPv4 addresses allowed to access Backoffice and monitoring')
+    parser.add_argument('--vpn-ip', action='append', help='VPN egress IPv4 address allowed to access Backoffice and monitoring (repeatable)')
     parser.add_argument('--certificate-mode', choices=['customer'], help='Who owns the Cloudflare provider credential')
     parser.add_argument('--deployment', choices=['dev', 'prod'],
                         help='Deployment type for this environment (dev or prod)')
