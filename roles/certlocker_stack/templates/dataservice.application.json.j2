@@ -65,7 +65,7 @@
 {% endif %}
     "host": "${POSTGRES:localhost}",
     "port": "${POSTGRES_PORT:5432}",
-    "username": "postgres",
+    "username": {{ certlocker_dataservice_db_user | default('postgres') | to_json }},
     "password": "${POSTGRES_PASSWORD:password}",
     "instance": "main",
     "database": "certlocker",

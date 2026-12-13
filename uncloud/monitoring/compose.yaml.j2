@@ -43,7 +43,7 @@ services:
     command: [--web.listen-address={{ uncloud_mesh_ip }}:9187]
     environment:
       DATA_SOURCE_URI: '{{ uncloud_mesh_ip }}:5432/certlocker?sslmode=require'
-      DATA_SOURCE_USER: postgres
+      DATA_SOURCE_USER: certlocker_monitor
       DATA_SOURCE_PASS_FILE: /run/secrets/postgres
     volumes: ["{{ monitoring_runtime }}/postgres:/run/secrets/postgres:ro"]
     mem_limit: 128m

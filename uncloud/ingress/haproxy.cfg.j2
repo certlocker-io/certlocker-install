@@ -54,9 +54,7 @@ frontend https
     http-request deny deny_status 404 unless known_host
     # Protect the whole backoffice before readiness responses or backend routing.
     acl backoffice_vpn var(txn.client_ip) -m ip 195.184.243.253 185.88.1.113 88.81.117.228 {{ uncloud_vpn_cidrs | join(' ') }}
-    acl backoffice_internal src -m ip 127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 ::1 fc00::/7
-    http-request deny deny_status 403 if backoffice_host !backoffice_vpn !backoffice_internal
-    http-request deny deny_status 403 if backoffice_host !backoffice_vpn from_cloudflare
+    http-request deny deny_status 403 if backoffice_host !backoffice_vpn
     http-request deny deny_status 403 if grafana_host !monitoring_vpn
     http-request return status 200 content-type text/plain string ready if ready_path { nbsrv(be_ui) gt 0 } { nbsrv(be_bo) gt 0 } { nbsrv(be_gateway) gt 0 }
     http-request return status 503 content-type text/plain string unavailable if ready_path

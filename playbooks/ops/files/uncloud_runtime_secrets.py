@@ -16,13 +16,14 @@ import subprocess
 OWNERS = {'dataservice.application.json': 0, 'postgres': 0, 'smtp': 0,
           'internal-service-key': 0, 'ingress.pem': 0,
           'ingress/ingress.pem': 0,
-          'database/secrets/postgres': 1001, 'database/secrets/repmgr': 1001,
+          'database/secrets/app': 1001, 'database/secrets/postgres': 1001, 'database/secrets/repmgr': 1001,
           'database/secrets/pgpool': 1001, 'database/certs/server.crt': 1001,
           'database/certs/server.key': 1001, 'database/certs/ca.crt': 1001,
           'monitoring/postgres': 65534, 'monitoring/grafana_admin_password': 472}
 NAMES = set(OWNERS)
 APPLICATION = {'dataservice.application.json', 'postgres', 'smtp', 'internal-service-key'}
-DATABASE = {name for name in NAMES if name.startswith('database/')}
+# Older boot archives predate the separate Pgpool application login.
+DATABASE = {name for name in NAMES if name.startswith('database/')} - {'database/secrets/app'}
 
 
 def command(argv, data=None):

@@ -81,6 +81,12 @@ def main(action, company, node, machine, hostname):
             run('ufw','--force','delete', *rule[1:rule.index('comment')])
     for unit in units:
         remove(Path('/etc/systemd/system', unit))
+    try:
+        terminal = pwd.getpwnam('cl-terminal')
+    except KeyError:
+        terminal = None
+    if terminal and terminal.pw_gecos == 'CertLocker Terminal' and terminal.pw_dir == '/var/lib/cl-terminal':
+        Path(terminal.pw_dir, '.ssh/authorized_keys').unlink(missing_ok=True)
     public = Path('/etc/certlocker', company, 'certificate-deploy.pub')
     try:
         authorized = Path(pwd.getpwnam('cl-cert-deploy').pw_dir) / '.ssh/authorized_keys'

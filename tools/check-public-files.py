@@ -19,6 +19,7 @@ SECRET_PATTERNS = (
     rb'https://hooks\.slack\.com/services/[A-Za-z0-9/]+',
 )
 PRIVATE_PATTERNS = (
+    rb'ansible\.[a-z0-9.-]+\.certlocker_ha\.',
     rb'/home/(?!controller(?:/|[\x22\x27]))[a-z][a-z0-9_-]+/',
     rb'ansible\.(?:dev[0-9]+|[a-z0-9.-]+)\.certlocker_stack\.',
 )
@@ -38,16 +39,7 @@ def audit(root, allowed):
         raw = path.read_bytes()
         if any(re.search(pattern, raw) for pattern in SECRET_PATTERNS):
             errors.append('Possible credential in: ' + relative)
-        # This approved record locator is public metadata, never a credential.
-        metadata_scan = raw
-        if relative == 'scripts/uncloud_support.py':
-            locator = b'ansible.' + b'dev04.certlocker_stack.' + b'vault_cr_pat'
-            metadata_scan = metadata_scan.replace(locator, b'')
-        if relative == 'scripts/uncloud_install_notification.py':
-            # Approved operator notification record locator; never the webhook value.
-            metadata_scan = metadata_scan.replace(
-                b'ansible.' + b'certlocker.io.certlocker_stack.' + b'vault_noc_google_chat_webhook_url', b'')
-        if any(re.search(pattern, metadata_scan) for pattern in PRIVATE_PATTERNS):
+        if any(re.search(pattern, raw) for pattern in PRIVATE_PATTERNS):
             errors.append('Internal configuration in: ' + relative)
     for path in root.rglob('*'):
         relative = path.relative_to(root)

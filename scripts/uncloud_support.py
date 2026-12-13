@@ -23,7 +23,6 @@ from certlocker_gateway import GatewayRoutes, operator_gateway
 
 ROOT = Path(__file__).resolve().parents[1]
 # Non-secret record locator; the supplied Trust token must authorize reading it.
-DEFAULT_GHCR_SECRET_NAME = 'ansible.dev04.certlocker_stack.vault_cr_pat'
 MISSING = object()
 WEB_SERVICES = ('ui', 'backoffice-ui')
 API_SERVICES = ('dataservice', 'gateway', 'bastion-server', 'edge', 'backoffice-api', 'router')
@@ -190,6 +189,8 @@ COMPANY_TRUST_VARIABLES = (
     'vault_certlocker_certificate_identity',
     'vault_certlocker_database_identity',
     'vault_certlocker_postgres_password',
+    'vault_certlocker_postgres_app_password',
+    'vault_certlocker_postgres_monitor_password',
     'vault_certlocker_repmgr_password',
     'vault_certlocker_pgpool_admin_password',
     'vault_certlocker_postgres_replication_password',
@@ -255,7 +256,7 @@ def discover_host_trust_names(company, *directories):
                 document = json.loads(candidate.read_text())
             except (OSError, ValueError):
                 continue
-            for key in ('ssh_key_record', 'host_inventory_record', 'installation_record'):
+            for key in ('ssh_key_record', 'terminal_key_record', 'host_inventory_record', 'installation_record'):
                 name = document.get(key)
                 if isinstance(name, str) and (name.startswith(f'ansible.uncloud.{company}.hosts.')
                         or key == 'installation_record' and name.startswith(f'ansible.uncloud.{company}.installations.')):
@@ -786,14 +787,15 @@ def registry_pull_credential(company, trust, source=None):
     """Prefer an operator-provisioned installation credential over a shared source."""
     value = trust.get(trust_name(company, 'vault_cr_pat'))
     if value is MISSING:
-        source = source or os.environ.get('CERTLOCKER_GHCR_SECRET_NAME') or DEFAULT_GHCR_SECRET_NAME
-        value = trust.get(source)
+        source = source or os.environ.get('CERTLOCKER_GHCR_SECRET_NAME')
+        if source:
+            value = trust.get(source)
     if not isinstance(value, str) or not value.strip():
         raise ValueError('GHCR pull credential is missing or empty in the installation token group')
     return value
 
 
-def initialize_environment(company, trust, allow_create=True, master_key=None, registry_mode='ghcr', ghcr_secret_name=None, ghcr_username='sean-certlocker', config_image_access=False):
+def initialize_environment(company, trust, allow_create=True, master_key=None, registry_mode='ghcr', ghcr_secret_name=None, ghcr_username='', config_image_access=False):
     """The init-new-environment contract, using create-once Trust operations.
 
     External integrations remain disabled when their optional credentials are
@@ -803,6 +805,8 @@ def initialize_environment(company, trust, allow_create=True, master_key=None, r
                               ghcr_username=ghcr_username if registry_mode == 'ghcr' else '')
     factories = {
         'vault_grafana_admin_password': lambda: secrets.token_urlsafe(24),
+        'vault_certlocker_postgres_app_password': lambda: secrets.token_hex(32),
+        'vault_certlocker_postgres_monitor_password': lambda: secrets.token_hex(32),
         'vault_certlocker_postgres_replication_password': lambda: trust.get(trust_name(company, 'vault_certlocker_repmgr_password')),
         'vault_certlocker_postgres_backup_repo_cipher_pass': lambda: secrets.token_urlsafe(32),
         'vault_certlocker_postgres_backup_s3_access_key': lambda: '',
@@ -824,7 +828,7 @@ def initialize_environment(company, trust, allow_create=True, master_key=None, r
         settings_name = 'vault_certlocker_application_settings'
         settings = trust.get(trust_name(company, settings_name))
         if not settings.get('ghcr_username'):
-            if not allow_create:
+            if not allow_create or not ghcr_username:
                 raise ValueError('Company GHCR username has not been configured in Trust')
             replace_configuration(company, trust, settings_name, dict(settings, ghcr_username=ghcr_username))
     elif registry_mode != 'gcp':

@@ -143,6 +143,16 @@
       loop: [postgres, repmgr, pgpool]
       no_log: true
 
+    - name: Install the Pgpool application login on tmpfs
+      ansible.builtin.copy:
+        dest: "{{ database_runtime }}/secrets/app"
+        content: "{{ vault_certlocker_postgres_app_password }}"
+        owner: '1001'
+        group: '0'
+        mode: '0400'
+      no_log: true
+      diff: false
+
     - name: Install this node's TLS identity only
       ansible.builtin.copy:
         dest: "{{ database_runtime }}/certs/{{ item.name }}"

@@ -197,7 +197,7 @@ def reconcile(api, path, desired, key):
 def verify_origins(settings):
     context = ssl.create_default_context()
     for address in settings['addresses'].values():
-        for name in settings['names']:
+        for index, name in enumerate(settings['names']):
             with socket.create_connection((address, 443), timeout=5) as raw:
                 with context.wrap_socket(raw, server_hostname=name) as connection:
                     connection.sendall(('GET /health/ready HTTP/1.0\r\nHost: ' + name +
@@ -209,6 +209,8 @@ def verify_origins(settings):
                             break
                         response += data
                     head, _, body = response.partition(b'\r\n\r\n')
+                    if index == 1 and re.match(rb'HTTP/1\.[01] 403(?: |\r)', head):
+                        continue
                     if not re.match(rb'HTTP/1\.[01] 200(?: |\r)', head) or body.strip() != b'ready':
                         raise RuntimeError('Every origin must pass hostname-verified HTTPS readiness before routing changes')
 

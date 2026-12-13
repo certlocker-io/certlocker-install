@@ -66,6 +66,8 @@ class IngressRateTests(unittest.TestCase):
                               uncloud_vpn_cidrs=['127.0.0.1/32', '198.51.100.10/32'], uncloud_api_single_owner=False,
                               uncloud_ingress_settings={'hostname': 'localhost',
                                 'backoffice_hostname': 'backoffice.test', 'grafana_hostname': 'grafana.test'})
+                if backoffice_policy:
+                    values['uncloud_vpn_cidrs'] = ['198.51.100.10/32']
                 if private_ingress:
                     values['uncloud_ingress_cidrs'] = ['127.0.0.3/32']
                 if limit is not None:
@@ -135,7 +137,9 @@ class IngressRateTests(unittest.TestCase):
                     self.fail('Synthetic ingress did not become ready')
                 if backoffice_policy:
                     vpns = ('195.184.243.253', '185.88.1.113', '88.81.117.228', '198.51.100.10')
-                    for address in (*vpns, '127.0.0.1', '10.77.0.2', '172.18.0.2', '192.168.1.2', '::1', 'fd00::2'):
+                    for address in ('127.0.0.1', '10.77.0.2', '172.18.0.2', '192.168.1.2', '::1', 'fd00::2'):
+                        self.assertEqual(request('backoffice.test', source=address, spoof=vpns[0]), 403)
+                    for address in vpns:
                         self.assertEqual(request('backoffice.test', source=address), 200)
                     for address in vpns:
                         for edge in ('173.245.48.1', '2400:cb00::1'):
@@ -207,7 +211,7 @@ class IngressRateTests(unittest.TestCase):
     def test_private_ingress_accepts_only_configured_sources(self):
         self.exercise(4, private_ingress=True)
 
-    def test_backoffice_allows_only_vpns_and_direct_internal_connections(self):
+    def test_backoffice_allows_only_vpns(self):
         self.exercise(None, backoffice_policy=True)
 
     def test_default_allows_browser_burst(self):

@@ -104,13 +104,15 @@ def hot_replace(path, bundle):
 
 def verify_origin(hostnames, fingerprint, port=443, cafile=None):
     context = ssl.create_default_context(cafile=cafile)
-    for hostname in hostnames:
+    for index, hostname in enumerate(hostnames):
         with socket.create_connection(('127.0.0.1', port), timeout=3) as plain:
             with context.wrap_socket(plain, server_hostname=hostname) as connection:
                 if hashlib.sha256(connection.getpeercert(binary_form=True)).hexdigest() != fingerprint:
                     raise RuntimeError('Origin serves an unexpected certificate')
                 connection.sendall(('GET /health/ready HTTP/1.1\r\nHost: ' + hostname + '\r\nConnection: close\r\n\r\n').encode())
-                if not connection.recv(4096).split(b'\r\n', 1)[0].startswith(b'HTTP/1.1 200'):
+                # Frontend readiness includes Backoffice health. Its own hostname is VPN-only.
+                status = connection.recv(4096).split(b'\r\n', 1)[0]
+                if not status.startswith(b'HTTP/1.1 200') and not (index == 1 and status.startswith(b'HTTP/1.1 403')):
                     raise RuntimeError('Origin did not pass readiness after certificate activation')
 
 

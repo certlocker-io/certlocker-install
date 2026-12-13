@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 
 from uncloud_support import Trust, company_slug, inventory_directory, run_ansible, trust_name
-from uncloud_host_access import platform_seed
+from uncloud_host_access import platform_seed, public_key
 
 ROOT = Path(__file__).resolve().parents[1]
 FREE_TIER_ID = '2pc4im00jo'
@@ -67,7 +67,7 @@ def bootstrap_password_hash(existing_user=None):
     # must be able to sign in with that value after resume.
     if (existing_user and 'SUPER_USER_FE' in (existing_user.get('role_ids') or [])
             and not os.environ.get('CERTLOCKER_INITIAL_ADMIN_PASSWORD')):
-        return None, None
+        return None
     password = os.environ.pop('CERTLOCKER_INITIAL_ADMIN_PASSWORD','') or os.environ.pop('CERTLOCKER_SETUP_ADMIN_PASSWORD','')
     if not password:
         if not sys.stdin.isatty():
@@ -86,7 +86,7 @@ def bootstrap_password_hash(existing_user=None):
     except ImportError:
         raise ValueError('Install argon2-cffi before creating the application account') from None
     return PasswordHasher(time_cost=2,memory_cost=19456,parallelism=1,
-                          hash_len=32,salt_len=16,type=Type.ID).hash(password), password
+                          hash_len=32,salt_len=16,type=Type.ID).hash(password)
 
 
 def main(argv=None):
@@ -204,7 +204,7 @@ def run_main(argv, key_access):
         if users[0].get('account_id') != account['id']:
             raise ValueError('The superuser email already belongs to a different account')
         user_id = users[0]['id']
-        password_hash, login_password = bootstrap_password_hash(users[0])
+        password_hash = bootstrap_password_hash(users[0])
         if password_hash is not None:
             user_update = {'id':user_id,'email':email,'display_name':display_name,'password':password_hash}
             if 'SUPER_USER_FE' in (users[0].get('role_ids') or []):
@@ -220,7 +220,7 @@ def run_main(argv, key_access):
         conflict = database("SELECT json_agg(json_build_object('id',id)) FROM jeremy.users WHERE id='" + user_id + "';")
         if conflict:
             raise ValueError('Stable user identity is already used by a different registration')
-        password_hash, login_password = bootstrap_password_hash()
+        password_hash = bootstrap_password_hash()
         account_rows = []
         if new_account:
             account_rows = [{
@@ -267,12 +267,6 @@ def run_main(argv, key_access):
             'name': name, 'description': description, 'secret_type': secret_type,
             'secret': secret, 'url': url})
 
-    key_value = trust.get(references['ssh_key_record'])
-    if not isinstance(key_value, str) or not key_value.startswith('-----BEGIN '):
-        raise ValueError('The customer provisioning SSH private key is missing from company Trust')
-    private_asset('ssh-key', args.company + ' server SSH key', 'SSH key used by CertLocker Terminal to access both installed hosts.',
-                  'PEM', key_value)
-
     from uncloud_smtp import SETTINGS as SMTP_SETTINGS, PASSWORD as SMTP_PASSWORD
     smtp = trust.get(trust_name(args.company, SMTP_SETTINGS))
     if isinstance(smtp, dict) and smtp.get('smtp_mode') == 'customer' and smtp.get('smtp_enabled') is True:
@@ -308,14 +302,13 @@ def run_main(argv, key_access):
     tables['private_secrets'] = private_rows
     print('Load only the account, superuser, Terminal hosts, Grafana login and customer-owned credentials through append-only DAOMigrate.', flush=True)
     extra_vars = {'ansible_remote_tmp': '/run/certlocker-' + args.company + '-ansible'}
+    extra_vars['uncloud_terminal_public_key'] = public_key(json.loads(access['secrets'][0]['secret'])['key'])
     secret_values = {'uncloud_certificate_seed': tables}
     if user_update:
         secret_values['uncloud_account_user_update'] = user_update
     run_ansible(['ansible-playbook', '-i', directory / 'hosts.json', ROOT / 'playbooks/uncloud_certificate_seed.yml',
                  '--private-key', marker['ssh_key_path'], '-e', json.dumps(extra_vars)],
                 secret_values)
-    if login_password and sys.stdout.isatty():
-        print('First login: ' + email + '\nPassword: ' + login_password, flush=True)
     print('Company application account, superuser, Terminal SSH access, Grafana login and supplied credentials were loaded.', flush=True)
 if __name__ == '__main__':
     try:

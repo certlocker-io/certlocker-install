@@ -73,7 +73,7 @@ def check_dependencies(company, trust, config, state_dir, interactive=False, pro
         validate_reuse_source(company, trust)
     trust.ensure(company,'vault_certlocker_application_settings',lambda:{
         'public_url':'https://'+names['hostname'],'smtp_host':'','smtp_user':'',
-        'smtp_enabled':False,'ghcr_username':config.get('ghcr_username', 'sean-certlocker')})
+        'smtp_enabled':False,'ghcr_username':config.get('ghcr_username', '')})
     note('Checking application mail TLS and authentication')
     mail = enroll_smtp(company, trust, config, non_interactive=not interactive, progress=progress)
     if not mail['smtp_enabled']:

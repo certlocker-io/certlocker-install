@@ -1,0 +1,74 @@
+---
+- name: Require independent application and monitoring credentials
+  ansible.builtin.assert:
+    that:
+      - vault_certlocker_postgres_app_password is match('^[a-f0-9]{64}$')
+      - vault_certlocker_postgres_monitor_password is match('^[a-f0-9]{64}$')
+      - vault_certlocker_postgres_app_password != vault_certlocker_postgres_monitor_password
+      - vault_certlocker_postgres_password not in [vault_certlocker_postgres_app_password, vault_certlocker_postgres_monitor_password]
+  no_log: true
+
+- name: Provision database logins and limit application DDL to the Jeremy schema
+  ansible.builtin.command:
+    expand_argument_vars: false
+    argv:
+      - docker
+      - exec
+      - -i
+      - "{{ ha_db_container }}"
+      - bash
+      - -ec
+      - |
+        if [ -f /run/lab-secrets/postgres ]; then
+          export PGPASSWORD="$(cat /run/lab-secrets/postgres)" PGSSLMODE=require
+        else
+          export PGPASSWORD="$POSTGRESQL_POSTGRES_PASSWORD" PGSSLMODE=require
+        fi
+        exec psql -X -h 127.0.0.1 -U postgres "$@"
+      - --
+      - -d
+      - "{{ ha_db_name | default('certlocker') }}"
+      - -v
+      - ON_ERROR_STOP=1
+      - '--single-transaction'
+      - -c
+      - |
+        DO $roles$
+        BEGIN
+          IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='certlocker_app') THEN
+            CREATE ROLE certlocker_app LOGIN;
+            COMMENT ON ROLE certlocker_app IS 'CertLocker HA application';
+          END IF;
+          IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='certlocker_monitor') THEN
+            CREATE ROLE certlocker_monitor LOGIN;
+            COMMENT ON ROLE certlocker_monitor IS 'CertLocker HA monitoring';
+          END IF;
+          IF EXISTS (
+            SELECT FROM pg_roles r WHERE rolname IN ('certlocker_app','certlocker_monitor')
+            AND (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls OR NOT rolcanlogin
+              OR shobj_description(oid, 'pg_authid') IS DISTINCT FROM
+                CASE rolname WHEN 'certlocker_app' THEN 'CertLocker HA application' ELSE 'CertLocker HA monitoring' END
+              OR EXISTS (SELECT FROM pg_auth_members m WHERE m.member=r.oid
+                AND NOT (r.rolname='certlocker_monitor' AND m.roleid='pg_monitor'::regrole AND NOT m.admin_option)))
+          ) THEN
+            RAISE EXCEPTION 'Unexpected service role ownership or privileges';
+          END IF;
+          IF EXISTS (SELECT FROM pg_namespace WHERE nspname='jeremy' AND nspowner <> 'certlocker_app'::regrole) THEN
+            RAISE EXCEPTION 'Existing Jeremy schema requires a reviewed ownership migration';
+          END IF;
+        END
+        $roles$;
+        CREATE SCHEMA IF NOT EXISTS jeremy AUTHORIZATION certlocker_app;
+        GRANT pg_monitor TO certlocker_monitor;
+      - -c
+      - '\password certlocker_app'
+      - -c
+      - '\password certlocker_monitor'
+    # psql hashes passwords locally. Keep plaintext out of SQL, argv and task output.
+    stdin: |
+      {{ vault_certlocker_postgres_app_password }}
+      {{ vault_certlocker_postgres_app_password }}
+      {{ vault_certlocker_postgres_monitor_password }}
+      {{ vault_certlocker_postgres_monitor_password }}
+  no_log: true
+  diff: false

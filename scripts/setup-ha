@@ -785,7 +785,7 @@ def run_setup(argv, key_access):
         variables = initialize_environment(company, trust, allow_create=allow_create,
                                   master_key=read_master_key(args.master_key_file.expanduser()) if args.master_key_file else None,
                                   registry_mode=registry_mode, ghcr_secret_name=config.get('ghcr_secret_name'),
-                                  ghcr_username=config.get('ghcr_username', 'sean-certlocker'),
+                                  ghcr_username=config.get('ghcr_username', ''),
                                   config_image_access=bool(credentials and credentials.image_pull_token))
         if args.until == 'apps':
             admin_email = config.get('initial_admin_email')
@@ -1031,7 +1031,7 @@ def run_setup(argv, key_access):
         play('uncloud_apps_failover.yml')
     play('uncloud_apps_verify.yml')
     if not args.verify_only:
-        with progress.stage('Create or verify the company superuser, then add both hosts and its SSH key'):
+        with progress.stage('Create or verify the company superuser, then enroll both hosts with a separate Terminal identity'):
             seed_env = dict(os.environ, CERTLOCKER_SETUP_ADMIN_PASSWORD=credentials.admin_password) if credentials and credentials.admin_password else None
             run([ROOT / 'scripts/seed-ha-company-account', company,
                  '--account-domain', config['account_domain'],

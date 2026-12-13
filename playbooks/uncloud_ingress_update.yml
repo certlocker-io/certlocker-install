@@ -24,6 +24,12 @@
       ansible.builtin.command: docker exec certlocker-haproxy haproxy -c -f /usr/local/etc/haproxy/haproxy.candidate
       changed_when: false
 
+    - name: Update certificate checks before enforcing VPN-only Backoffice
+      ansible.builtin.copy:
+        src: ops/files/uncloud_certificate_activate.py
+        dest: /usr/local/sbin/certlocker-certificate-activate
+        mode: '0755'
+
     - name: Install the validated configuration
       ansible.builtin.copy:
         remote_src: true

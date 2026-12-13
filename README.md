@@ -49,9 +49,13 @@ Use a billed Google Cloud project with Compute Engine enabled and one free VPC n
 
 ## After installation
 
-Keep the installer checkout and its controller state for maintenance. Use the front-office, backoffice and Grafana URLs from your site configuration. Backoffice UI and API access is restricted to the configured VPN addresses, the CertLocker addresses `195.184.243.253`, `185.88.1.113`, `88.81.117.228`, and direct internal connections. Cloudflare traffic uses the verified visitor IP; other public requests receive 403. Grafana access is restricted to the allowed monitoring sources.
+Keep the installer checkout and its controller state for maintenance. Use the front-office, backoffice and Grafana URLs from your site configuration. Backoffice UI and API access is restricted to the configured VPN addresses and the CertLocker addresses `195.184.243.253`, `185.88.1.113`, and `88.81.117.228`. Private network connections require an allowed VPN address too. Cloudflare traffic uses the verified visitor IP; other public requests receive 403. Grafana access is restricted to the allowed monitoring sources.
 
-New installations include this policy. For existing installations, pull the latest installer and run `./uncloudctl update COMPANY` to apply the HAProxy configuration on both nodes, even when application images have not changed. Existing customer VPN entries are retained.
+New installations use a dedicated `cl-terminal` account with a separate SSH key, no sudo rights and no pre-issued Terminal token. Create a short-lived Terminal token in Trust when needed. The installer's privileged SSH identity stays in operator Trust. DataService uses `certlocker_app` for its schema and migrations. The PostgreSQL exporter uses `certlocker_monitor` with `pg_monitor`.
+
+Optional installation notifications require a configured Google Chat destination. Set `CERTLOCKER_GOOGLE_CHAT_WEBHOOK_SECRET_NAME` to an authorized Trust record to enable them.
+
+New installations include the VPN policy. For existing installations, pull the latest installer and run `./uncloudctl update COMPANY` to apply the HAProxy configuration on both nodes, even when application images have not changed. Existing customer VPN entries are retained. The rolling image update does not replace existing host or database accounts. For older sites, review and revoke any legacy Terminal tokens, rotate the provisioning key after verifying an independent management login, and schedule a backed-up migration of database ownership before switching logins.
 
 | Task | Command |
 | --- | --- |

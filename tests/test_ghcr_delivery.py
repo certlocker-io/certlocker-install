@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from uncloud_support import (
-    DEFAULT_GHCR_SECRET_NAME, MISSING, bundled_release_manifest, ensure_certlocker_token,
+    MISSING, bundled_release_manifest, ensure_certlocker_token,
     initialize_environment, trust_name, validate_release_manifest,
 )
 
@@ -109,15 +109,13 @@ class GhcrDeliveryTests(unittest.TestCase):
             trust_name('example', 'vault_cr_pat'),
             trust_name('example', 'vault_certlocker_repmgr_password')})
 
-    def test_default_registry_record_needs_no_customer_override(self):
+    def test_no_implicit_shared_registry_credential(self):
+        from uncloud_support import registry_pull_credential
         trust = Mock()
-        trust.get.side_effect = lambda name: ({'ghcr_username': 'example-user'}
-            if name == trust_name('example', 'vault_certlocker_application_settings')
-            else 'example-pull-credential' if name == DEFAULT_GHCR_SECRET_NAME else MISSING)
-        trust.ensure.side_effect = lambda company, name, factory, allow_create: factory()
-        with patch.dict(os.environ, {}, clear=True), patch('uncloud_support.prepare_trust', return_value=[]):
-            self.assertIn('vault_cr_pat', initialize_environment('example', trust))
-        trust.get.assert_any_call(DEFAULT_GHCR_SECRET_NAME)
+        trust.get.return_value = MISSING
+        with patch.dict(os.environ, {}, clear=True), self.assertRaises(ValueError):
+            registry_pull_credential('example', trust)
+        trust.get.assert_called_once_with(trust_name('example', 'vault_cr_pat'))
 
     def test_config_image_access_does_not_create_a_second_registry_secret(self):
         trust = Mock()

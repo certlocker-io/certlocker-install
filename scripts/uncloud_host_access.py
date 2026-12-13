@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import threading
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from uncloud_support import company_slug, MISSING, Trust, inventory_directory, write_private
 
@@ -297,7 +297,8 @@ def save_host_access(company, trust, key_path, user, hosts, ssh, config):
     if stored != document:
         raise ValueError('Trust host inventory read-back differs from the verified platform')
     print('Provisioning SSH key and verified host platforms saved in company Trust.', flush=True)
-    return {'installation_id': installation, 'ssh_key_record': key_name, 'host_inventory_record': inventory_name}
+    return {'installation_id': installation, 'ssh_key_record': key_name, 'host_inventory_record': inventory_name,
+            'terminal_key_record': prefix + '.terminal_key'}
 
 
 def load_host_access(company, references, hosts, trust, user=None):
@@ -344,20 +345,26 @@ def provisioning_key(company, directory, hosts, trust, user):
 
 
 def platform_seed(company, group, account_id, owner_id, references, hosts, trust):
-    """Import the same operator Trust SSH identity into the freshly installed Trust."""
+    """Seed Terminal access independently of provisioning."""
     document, key = load_host_access(company, references, hosts, trust)
     company = company_slug(company)
     facts = document['hosts']
     installation = references['installation_id']
     users = {fact['ssh_user'] for fact in facts.values()}
+    if 'cl-terminal' in users:
+        raise ValueError('Terminal and provisioning users must be different')
+    terminal_key = trust.ensure_named('ansible.uncloud.' + company + '.hosts.' + installation + '.terminal_key',
+                                      company, generate_key, secret_type='PEM', username='cl-terminal')
+    if public_key(terminal_key) == public_key(key, ed25519_only=False):
+        raise ValueError('Terminal and provisioning identities must be different')
     stamp = datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec='milliseconds')
     def asset(kind, name):
         return {'id': str(uuid.uuid5(uuid.NAMESPACE_URL, 'certlocker:uncloud:' + company + ':' + installation + ':' + kind)),
                 'account_id': account_id, 'created_by': owner_id, 'updated_by': owner_id,
                 'groups': [group], 'name': name, 'status': 'ACTIVE',
                 'date_created': stamp, 'date_updated': stamp}
-    secret = dict(asset('provisioning-key', company + ' provisioning SSH key'), secret_type='PEM',
-                  secret=json.dumps({'username': next(iter(users)), 'key': key}), version=0)
+    secret = dict(asset('terminal-key', company + ' Terminal SSH key'), secret_type='PEM',
+                  secret=json.dumps({'username': 'cl-terminal', 'key': terminal_key}), version=0)
     platform = dict(asset('platforms', company + ' installed server platforms'), secret_type='CONFIGURATION',
                     secret=json.dumps({'value': document}), version=0)
     targets = []
@@ -372,28 +379,4 @@ def platform_seed(company, group, account_id, owner_id, references, hosts, trust
                 ' / ' + fact['hostname'] + ' / public ' + fact['public_ip']
             ),
         ))
-    # Interactive Terminal token for the provisioning account (no OpenSSH "restrict").
-    # Certificate automation uses a separate cl-cert-deploy key with restrict (no PTY).
-    token_id = 'ssh-' + hashlib.sha256(
-        (company + ':' + installation + ':terminal-ssh').encode()
-    ).hexdigest()[:32]
-    if any(len(token_id + '@' + target['name']) > 75 for target in targets):
-        raise ValueError('Terminal SSH login exceeds the Bastion token limit')
-    expires = (datetime.now(timezone.utc) + timedelta(days=365)).replace(tzinfo=None)
-    token = dict(
-        asset('terminal-token', company + ' Terminal SSH'),
-        id=token_id,
-        token_type='HOST',
-        protocols=['SSH', 'SFTP'],
-        hosts=[host['id'] for host in targets],
-        group_access=[group],
-        secret_id=secret['id'],
-        user_id=owner_id,
-        single_use=False,
-        auto_rotate=False,
-        start_time=stamp,
-        duration={'interval': 365, 'unit': 'DAYS'},
-        expires=expires.isoformat(timespec='milliseconds'),
-        description='Use with *-terminal-* hosts for browser Terminal / interactive SSH (PTY enabled)',
-    )
-    return {'secrets': [secret, platform], 'hosts': targets, 'tokens': [token]}
+    return {'secrets': [secret, platform], 'hosts': targets}

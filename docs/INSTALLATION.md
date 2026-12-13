@@ -71,7 +71,7 @@ Have a billed Google Cloud project with Compute Engine enabled, permission to cr
 
 Wait for the installer to report that setup passed. Open the **front-office URL you entered in Trust**, sign in with the initial administrator email and password, then enter the verification code sent to that mailbox. If you left the password blank in Trust, use the password you set at the installer's hidden prompt.
 
-Open your **backoffice URL** from an allowed VPN address or a direct internal connection to check administrative access. The restriction covers login, registration and all backoffice API paths; other public clients receive 403. Cloudflare connections use the verified visitor IP. Open your **Grafana URL** from an allowed monitoring address. If the installer passed but the public site is unreachable, check where the hostname resolves and whether TCP 443 reaches the load balancer and both origins.
+Open your **backoffice URL** from an allowed VPN address to check administrative access. The restriction covers login, registration and all backoffice API paths. All other clients receive 403. Cloudflare connections use the verified visitor IP. Open your **Grafana URL** from an allowed monitoring address. If the installer passed but the public site is unreachable, check where the hostname resolves and whether TCP 443 reaches the load balancer and both origins.
 
 ## If setup stops
 

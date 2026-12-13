@@ -1,4 +1,61 @@
 ---
+- name: Set up a separate unprivileged browser Terminal identity
+  hosts: uncloud
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Install only the Terminal public key on the two enrolled hosts
+      when: uncloud_terminal_public_key is defined
+      block:
+        - name: Check for an existing Terminal account
+          ansible.builtin.getent:
+            database: passwd
+            key: cl-terminal
+            fail_key: false
+
+        - name: Refuse to reuse a provisioning or unrelated account
+          ansible.builtin.assert:
+            that:
+              - ansible_user != 'cl-terminal'
+              - uncloud_terminal_public_key is match('^ssh-ed25519 [A-Za-z0-9+/=]+$')
+              - ansible_facts.getent_passwd['cl-terminal'] is none or (ansible_facts.getent_passwd['cl-terminal'][3] == 'CertLocker Terminal' and ansible_facts.getent_passwd['cl-terminal'][4] == '/var/lib/cl-terminal')
+
+        - name: Create a locked account without supplementary groups
+          ansible.builtin.user:
+            name: cl-terminal
+            comment: CertLocker Terminal
+            system: true
+            home: /var/lib/cl-terminal
+            create_home: false
+            groups: ''
+            shell: /bin/bash
+            password_lock: true
+
+        - name: Confirm Terminal has no sudo privileges
+          ansible.builtin.command: sudo -n -l -U cl-terminal
+          register: terminal_sudo
+          changed_when: false
+          failed_when: terminal_sudo.rc != 1
+
+        - name: Keep SSH authorization under root control
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: directory
+            owner: root
+            group: root
+            mode: '0755'
+          loop: [/var/lib/cl-terminal, /var/lib/cl-terminal/.ssh]
+
+        - name: Allow PTY access only from the installed mesh pair without forwarding
+          ansible.builtin.copy:
+            dest: /var/lib/cl-terminal/.ssh/authorized_keys
+            owner: root
+            group: root
+            mode: '0644'
+            content: |
+              restrict,pty,from="{{ groups['uncloud'] | map('extract', hostvars, 'uncloud_mesh_ip') | join(',') }}" {{ uncloud_terminal_public_key }}
+
 - name: Load only missing company certificate assets through the released Java data loader
   hosts: "{{ groups['uncloud'][0] }}"
   become: true

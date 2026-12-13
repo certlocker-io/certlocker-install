@@ -8,6 +8,7 @@
     app_root: "/opt/certlocker/{{ uncloud_company }}/uncloud-apps"
     runtime_secrets: "/run/certlocker/{{ uncloud_company }}"
     certlocker_dataservice_application_config_source: resolved
+    certlocker_dataservice_db_user: certlocker_app
     certlocker_dataservice_jdbc_url: 'jdbc:postgresql://127.0.0.1:5432/certlocker?connectTimeout=3&loginTimeout=5&tcpKeepAlive=true'
     certlocker_edge_guacd_host: "{{ uncloud_mesh_ip }}"
   tasks:
@@ -26,7 +27,7 @@
       ansible.builtin.assert:
         that:
           - vault_certlocker_master_key is match('^[A-Za-z0-9+/]{43}=$')
-          - vault_certlocker_postgres_password | length > 0
+          - vault_certlocker_postgres_app_password is match('^[a-f0-9]{64}$')
           - vault_certlocker_stack_env_key | length >= 32
           - uncloud_registry_mode | default('ghcr') == 'gcp' or vault_cr_pat | default('') | length > 0
           - vault_certlocker_application_settings is mapping
@@ -128,7 +129,7 @@
         content: "{{ item.value }}"
         mode: '0400'
       loop:
-        - {name: postgres, value: "{{ vault_certlocker_postgres_password }}"}
+        - {name: postgres, value: "{{ vault_certlocker_postgres_app_password }}"}
         - {name: smtp, value: "{{ vault_certlocker_dataservice_smtp_pass }}"}
         - {name: internal-service-key, value: "{{ vault_certlocker_stack_env_key }}"}
       no_log: true
@@ -157,6 +158,8 @@
         mode: '0600'
 
     - name: Seed non-secret HA routing state once and preserve elected role on repeat setup
+      no_log: true
+      diff: false
       ansible.builtin.copy:
         dest: "{{ app_root }}/.env"
         force: false
@@ -168,6 +171,8 @@
           HA_ROUTER_PROXY=1
 
     - name: Persist the application ownership mode for setup and subsequent releases
+      no_log: true
+      diff: false
       ansible.builtin.lineinfile:
         path: "{{ app_root }}/.env"
         regexp: '^HA_API_SINGLE_OWNER='
@@ -235,6 +240,12 @@
       changed_when: "'created' in uncloud_application_database.stdout"
       when: not (uncloud_apps_release_only | default(false) | bool)
       no_log: true
+
+    - name: Configure application and monitoring roles before the first migration
+      ansible.builtin.import_tasks: tasks/ha_database_users.yml
+      vars:
+        ha_db_container: certlocker-uncloud-postgres
+      when: not (uncloud_apps_release_only | default(false) | bool)
 
 - name: Start or update the first application node in dependency order
   hosts: "{{ groups['uncloud'][0] }}"

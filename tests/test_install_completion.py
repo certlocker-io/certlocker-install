@@ -290,7 +290,14 @@ class NotificationTests(unittest.TestCase):
         self.assertNotIn(WEBHOOK, output.getvalue())
         self.assertEqual(post.call_args_list[0].args, post.call_args_list[1].args)
 
+    def test_unconfigured_notification_does_not_read_or_send(self):
+        with patch.dict(os.environ, {}, clear=True), patch.object(notifications, 'Trust') as trust, patch.object(notifications, 'post') as post:
+            self.assertEqual(self.notify()['status'], 'disabled')
+            trust.assert_not_called()
+            post.assert_not_called()
+
     def test_webhook_rejects_redirect_hosts_and_missing_credentials(self):
+        self.config['install_chat_secret_name'] = 'example-webhook'
         trust = Mock()
         with patch.object(notifications, 'Trust', return_value=trust):
             for url in ('https://example.com/v1/spaces/test/messages?' + 'key=a&token=b',

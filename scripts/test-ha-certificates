@@ -79,14 +79,16 @@ def require_retry_within_deadline(workflow, remaining_seconds, now=None):
 
 
 def verify_public_origin(address, hostnames, fingerprint):
-    for hostname in hostnames:
+    for index, hostname in enumerate(hostnames):
         with socket.create_connection((address, 443), timeout=10) as plain:
             with ssl.create_default_context().wrap_socket(plain, server_hostname=hostname) as connection:
                 if hashlib.sha256(connection.getpeercert(binary_form=True)).hexdigest() != fingerprint:
                     raise RuntimeError('Public origin serves a different certificate')
                 connection.sendall(('GET /health/ready HTTP/1.1\r\nHost: ' + hostname +
                                     '\r\nConnection: close\r\n\r\n').encode())
-                if not connection.recv(4096).split(b'\r\n', 1)[0].startswith(b'HTTP/1.1 200'):
+                # Frontend readiness includes Backoffice health. Its own hostname is VPN-only.
+                status = connection.recv(4096).split(b'\r\n', 1)[0]
+                if not status.startswith(b'HTTP/1.1 200') and not (index == 1 and status.startswith(b'HTTP/1.1 403')):
                     raise RuntimeError('Public origin failed readiness after automation')
 
 

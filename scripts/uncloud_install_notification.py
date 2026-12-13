@@ -10,7 +10,6 @@ from pathlib import Path
 
 from uncloud_support import NoRedirect, Trust, write_private
 
-DEFAULT_SECRET_NAME = 'ansible.certlocker.io.certlocker_ha.vault_noc_google_chat_webhook_url'
 
 
 def webhook(config):
@@ -20,7 +19,9 @@ def webhook(config):
         value = Path(source).read_text()
     else:
         name = (config.get('install_chat_secret_name') or
-                os.environ.get('CERTLOCKER_GOOGLE_CHAT_WEBHOOK_SECRET_NAME') or DEFAULT_SECRET_NAME)
+                os.environ.get('CERTLOCKER_GOOGLE_CHAT_WEBHOOK_SECRET_NAME'))
+        if not name:
+            return None
         value = Trust(group=config.get('trust_group'), account_id=config.get('trust_account_id')).get(name)
     if not isinstance(value, str) or not value.strip():
         raise ValueError('Installation Google Chat webhook is missing from the configured Trust record')
@@ -36,7 +37,8 @@ def webhook(config):
 
 def preflight(config):
     try:
-        webhook(config)
+        if not webhook(config):
+            return 'disabled'
     except (ValueError, RuntimeError, OSError):
         print('Installation Google Chat webhook is unavailable or invalid. Configure install_chat_secret_name '
               'with the Trust record for the trust channel; installation can continue, but its notification is pending.', flush=True)
@@ -106,6 +108,8 @@ def notify_installation(company, config, cycle, machine_names, machine_type, dis
 
 def deliver(config, directory, message):
     url = webhook(config)
+    if not url:
+        return {'status': 'disabled'}
     # Include destination in the private digest so changing the channel does not
     # inherit another channel's receipt. Neither URL nor response body is saved.
     digest = hashlib.sha256((url + '\n' + message).encode()).hexdigest()

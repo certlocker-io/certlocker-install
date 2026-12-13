@@ -339,7 +339,7 @@ class ProvisioningLifecycleTests(unittest.TestCase):
         self.assertEqual(handlers[signal.SIGTERM], signal.SIG_DFL)
         self.assertNotIn('CERTLOCKER_SSH_KEY_PATH', os.environ)
 
-    def test_same_enrolled_key_is_seeded_into_fresh_company_trust(self):
+    def test_terminal_key_is_separate_and_stable_on_retry(self):
         hosts = {f'example-{suffix}': {'ansible_host': f'192.0.2.{index}',
                   'uncloud_mesh_ip': f'10.210.{index}.1', 'uncloud_expected_hostname': f'example-{suffix}',
                   'uncloud_provider': 'supplied'} for index, suffix in enumerate(('a', 'b'), 1)}
@@ -355,7 +355,17 @@ class ProvisioningLifecycleTests(unittest.TestCase):
             seed = access.platform_seed('example', 'Example', 'new-company-account', 'owner', refs, hosts, self.trust)
             installed = seed['secrets'][0]
             self.assertEqual(installed['account_id'], 'new-company-account')
-            self.assertEqual(json.loads(installed['secret'])['key'], self.original())
+            self.assertNotEqual(json.loads(installed['secret'])['key'], self.original())
+            self.assertEqual(json.loads(installed['secret'])['username'], 'cl-terminal')
+            self.assertNotIn('tokens', seed)
+            retry = access.platform_seed('example', 'Example', 'new-company-account', 'owner', refs, hosts, self.trust)
+            self.assertEqual(retry['secrets'][0]['secret'], installed['secret'])
+            from cryptography.hazmat.primitives import serialization
+            original = serialization.load_ssh_private_key(self.original().encode(), password=None)
+            self.trust.records[refs['terminal_key_record']] = original.private_bytes(
+                serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+            with self.assertRaisesRegex(ValueError, 'identities must be different'):
+                access.platform_seed('example', 'Example', 'new-company-account', 'owner', refs, hosts, self.trust)
             self.assertEqual(self.trust.get(refs['ssh_key_record']), self.original())
         self.assertFalse(self.source.exists())
         names = company_trust_record_names('example')
